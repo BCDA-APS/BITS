@@ -11,7 +11,7 @@ queueserver.
 
 ## Production use of BITS
 
-Please create a bits instrument using our template repository: https://github.com/BCDA-APS/DEMO-BITS
+Please create a bits instrument using our template repository: https://github.com/BCDA-APS/BITS-Starter
 
 
 ## Installing the BITS Package

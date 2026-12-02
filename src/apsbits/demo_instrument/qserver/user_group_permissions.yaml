@@ -23,6 +23,9 @@ user_groups:
       - null  # Nothing is forbidden
     allowed_functions:
       - "function_sleep"  # Explicitly listed name
+      # Device I/O from apsbits init_instrument(); used by bait_mcp (LLM agents)
+      - "read_device"
+      - "set_device"
   test_user:  # Users with limited access capabilities
     allowed_plans:
       - ":^count"  # Use regular expression patterns
