@@ -4,10 +4,15 @@ import logging
 
 import guarneri
 import pytest
+from bluesky_queueserver.manager.profile_ops import (
+    existing_plans_and_devices_from_nspace,
+)
+from bluesky_queueserver.manager.profile_ops import validate_plan
 
 from apsbits.core import instrument_init
 from apsbits.core.instrument_init import init_instrument
 from apsbits.core.instrument_init import make_devices
+from apsbits.demo_instrument.plans import sim_plans
 
 
 def test_init_instrument_guarneri():
@@ -89,3 +94,22 @@ def test_make_devices_warns_when_clear_ignored(tmp_path, caplog):
             pause=0,
         )
     assert "clear=True ignored" in caplog.text
+
+
+def test_with_registry_plans_visible_to_queueserver():
+    """@with_registry plans are listed by the queueserver and hide 'oregistry'."""
+    names = ["sim_count_plan", "sim_print_plan", "sim_rel_scan_plan"]
+    nspace = {name: getattr(sim_plans, name) for name in names}
+
+    existing_plans, *_ = existing_plans_and_devices_from_nspace(nspace=nspace)
+
+    assert sorted(existing_plans) == names
+    for name in names:
+        params = [p["name"] for p in existing_plans[name]["parameters"]]
+        assert "oregistry" not in params
+    ok, msg = validate_plan(
+        {"name": "sim_count_plan", "kwargs": {"num": 2}},
+        allowed_plans=existing_plans,
+        allowed_devices={},
+    )
+    assert ok, msg

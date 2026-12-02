@@ -13,6 +13,7 @@ Construct ophyd-style devices from simple specifications in YAML files.
 
 import asyncio
 import functools
+import inspect
 import logging
 import pathlib
 import sys
@@ -203,10 +204,13 @@ def with_registry(func: Callable) -> Callable:
     """
     Decorator that provides access to the instrument's device registry.
     Injects 'oregistry' as the first argument to the decorated function.
+
+    A decorated generator function (a bluesky plan) stays a generator function
+    and its signature omits 'oregistry', so the bluesky queueserver recognizes
+    it as a plan and validates only the caller-supplied arguments.
     """
 
-    @functools.wraps(func)
-    def wrapper(*args, oregistry=None, **kwargs):
+    def resolve(oregistry):
         if oregistry is None:
             if _instrument is None:
                 raise RuntimeError(
@@ -214,6 +218,22 @@ def with_registry(func: Callable) -> Callable:
                 )
             else:
                 oregistry = _instrument.devices
-        return func(oregistry, *args, **kwargs)
+        return oregistry
 
+    if inspect.isgeneratorfunction(func):
+
+        @functools.wraps(func)
+        def wrapper(*args, oregistry=None, **kwargs):
+            return (yield from func(resolve(oregistry), *args, **kwargs))
+
+    else:
+
+        @functools.wraps(func)
+        def wrapper(*args, oregistry=None, **kwargs):
+            return func(resolve(oregistry), *args, **kwargs)
+
+    signature = inspect.signature(func)
+    wrapper.__signature__ = signature.replace(
+        parameters=list(signature.parameters.values())[1:]
+    )
     return wrapper
