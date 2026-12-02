@@ -9,6 +9,8 @@ Construct ophyd-style devices from simple specifications in YAML files.
 
     ~make_devices
     ~Instrument
+    ~read_device
+    ~set_device
 """
 
 import asyncio
@@ -183,6 +185,11 @@ def init_instrument(device_manager):
         global oregistry
         _instrument = guarneri.Instrument({})
         oregistry = _instrument.devices
+        # Like make_devices does for devices, put the device I/O functions in
+        # __main__ so the queueserver's function_execute can call them.
+        main_namespace = sys.modules[MAIN_NAMESPACE]
+        for func in (read_device, set_device):
+            setattr(main_namespace, func.__name__, func)
         return _instrument, oregistry
     elif device_manager == "happi":
         logger.info("Happi device manager not implemented yet.")
@@ -237,3 +244,28 @@ def with_registry(func: Callable) -> Callable:
         parameters=list(signature.parameters.values())[1:]
     )
     return wrapper
+
+
+@with_registry
+def read_device(oregistry, name):
+    """
+    Read every signal of device ``name``.
+
+    Returns ``{signal: {"value": ..., "timestamp": ...}}``. Exposed to the bluesky
+    queueserver's ``function_execute`` (used by MCP servers such as bait_mcp); the
+    caller's user group must list it in ``allowed_functions``.
+    """
+    return {signal: dict(reading) for signal, reading in oregistry[name].read().items()}
+
+
+@with_registry
+def set_device(oregistry, name, value):
+    """
+    Set device ``name`` to ``value`` and wait until it finishes.
+
+    Returns ``{"device": name, "value": value}``. Exposed to the queueserver like
+    :func:`read_device`.
+    """
+    status = oregistry[name].set(value)
+    status.wait()
+    return {"device": name, "value": value}
