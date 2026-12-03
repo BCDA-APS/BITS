@@ -51,6 +51,7 @@ dependencies = [
     "ophyd-async",
     "ophyd-registry",
     "ophyd",
+    "pymongo>=4.0,<4.18",  # APS servers provide Mongo wire version 8
     "PyQt5>5.15",
     "pyRestTable",
     "pysumreg",
